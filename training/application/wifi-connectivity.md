@@ -54,7 +54,7 @@ Then we create the heap before starting the scheduler or the radio:
 
 [`heap_allocator!`][heap-allocator] can be invoked more than once. Each invocation adds a region to the same global allocator. For the ESP32-C3 used in this training, the calls reserve two heap regions:
 
-- 64 KiB of reclaimed memory, selected by `#[ram(reclaimed)]`.
+- The reclaimed memory, selected by `#[ram(reclaimed)]`. The ESP-IDF bootloader runs from this memory while it loads the application, and the application can use it afterwards. [`RECLAIMED_MEMORY_SIZE`][reclaimed-memory-size] is its size on the selected chip, about 64 KiB on the ESP32-C3.
 - Another 36 KiB of memory.
 
 See [Allocating Memory][alloc-book] in *The Rust on ESP Book* for more details.
@@ -230,13 +230,14 @@ sensor payload={"temperature":24.31,"humidity":42.18}
 
 At this point the board can join a Wi-Fi network, obtain an IP address, and send measurements off-device. In the next chapter we will publish those readings to an MQTT broker.
 
-[esp-radio]: https://docs.espressif.com/projects/rust/esp-radio/1.0.0-beta.1/esp32c3/esp_radio/index.html
-[esp-alloc]: https://docs.espressif.com/projects/rust/esp-alloc/0.11.0/esp_alloc/index.html
-[heap-allocator]: https://docs.espressif.com/projects/rust/esp-alloc/0.11.0/esp_alloc/macro.heap_allocator.html
+[esp-radio]: https://docs.espressif.com/projects/rust/esp-radio/1.0.0-rc.0/esp32c3/esp_radio/index.html
+[esp-alloc]: https://docs.espressif.com/projects/rust/esp-alloc/0.12.0/esp_alloc/index.html
+[heap-allocator]: https://docs.espressif.com/projects/rust/esp-alloc/0.12.0/esp_alloc/macro.heap_allocator.html
+[reclaimed-memory-size]: https://docs.espressif.com/projects/rust/esp-bootloader-esp-idf/0.7.0/esp32c3/esp_bootloader_esp_idf/constant.RECLAIMED_MEMORY_SIZE.html
 [alloc-book]: https://docs.espressif.com/projects/rust/book/application-development/alloc.html
 [alloc]: https://doc.rust-lang.org/alloc/
-[wifi-controller]: https://docs.espressif.com/projects/rust/esp-radio/1.0.0-beta.1/esp32c3/esp_radio/wifi/struct.WifiController.html#method.new
-[wifi-interface]: https://docs.espressif.com/projects/rust/esp-radio/1.0.0-beta.1/esp32c3/esp_radio/wifi/struct.Interface.html
+[wifi-controller]: https://docs.espressif.com/projects/rust/esp-radio/1.0.0-rc.0/esp32c3/esp_radio/wifi/struct.WifiController.html#method.new
+[wifi-interface]: https://docs.espressif.com/projects/rust/esp-radio/1.0.0-rc.0/esp32c3/esp_radio/wifi/struct.Interface.html
 [embassy-net]: https://docs.rs/embassy-net/0.9.1/embassy_net/
 [embassy-net-new]: https://docs.rs/embassy-net/0.9.1/embassy_net/fn.new.html
 [embassy-net-config]: https://docs.rs/embassy-net/0.9.1/embassy_net/struct.Config.html#method.dhcpv4

@@ -102,15 +102,14 @@ Arguments after `--` are passed to the runner, so `espflash` receives `--erase-d
 
 ## Accessing the Flash
 
-The application needs to read the partition table and write to the OTA slots. Two crates provide this:
+The application needs to read the partition table and write to the OTA slots:
+
+- `esp-hal` provides [`Flash`][flash], a driver for the SPI flash chip.
+- [`esp-bootloader-esp-idf`][esp-bootloader-esp-idf] has been part of the project from the start, because `esp_app_desc!()` creates the application descriptor that the ESP-IDF bootloader expects. It also understands the partition table and `otadata`. These APIs use the flash driver, which is an unstable `esp-hal` API, so they need the `unstable-hal` feature:
 
 ```toml
 {{#include ../../project/part5/Cargo.toml:esp_bootloader_esp_idf}}
-{{#include ../../project/part5/Cargo.toml:esp_storage}}
 ```
-
-- [`esp-storage`][esp-storage] provides [`FlashStorage`][flash-storage], a driver for the SPI flash chip.
-- [`esp-bootloader-esp-idf`][esp-bootloader-esp-idf] has been part of the project from the start, because `esp_app_desc!()` creates the application descriptor that the ESP-IDF bootloader expects. It also understands the partition table and `otadata`.
 
 At startup, `main` creates the flash driver, reads the partition table, and logs which partition is running:
 
@@ -273,7 +272,7 @@ Once the image is known to be new, the task creates an [`OtaUpdater`][ota-update
 
 `OtaUpdater::new` reads the partition table again and checks that it contains an `otadata` partition and at least two OTA slots. With the default `espflash` partition table, this step fails.
 
-[`next_partition`][ota-updater] decides which slot receives the update. It reads `otadata` to find the currently selected slot and picks the following one: `ota_0` after `factory`, `ota_1` after `ota_0`, and `ota_0` again after `ota_1`. It never returns the slot the application is running from. The returned [`FlashRegion`][flash-region] covers only that partition, with offsets relative to its start, so the task cannot write to the running application, the bootloader, or any other partition by mistake. If `Content-Length` announces an image larger than the slot, the task stops before writing anything.
+[`next_partition`][ota-updater] decides which slot receives the update. It reads `otadata` to find the currently selected slot and picks the following one: `ota_0` after `factory`, `ota_1` after `ota_0`, and `ota_0` again after `ota_1`. It never returns the slot the application is running from. The returned [`AutoFlashRegion`][auto-flash-region] covers only that partition, with offsets relative to its start, so the task cannot write to the running application, the bootloader, or any other partition by mistake. It encrypts the data it writes when [flash encryption][idf-flash-encryption] is enabled, which is not the case on our board. If `Content-Length` announces an image larger than the slot, the task stops before writing anything.
 
 The task then writes the image in the order it arrives:
 
@@ -281,9 +280,9 @@ The task then writes the image in the order it arrives:
 {{#shiftinclude auto:../../project/part5/src/ota.rs:write_firmware}}
 ```
 
-Flash can only change bits from `1` to `0`, so it must be erased before it is written, and it is erased in 4 KiB sectors. [`FlashRegion::write`][flash-region] handles this: it erases each sector it touches and preserves the parts of the sector it does not overwrite. Network reads return arbitrary amounts of data, though, often less than a TCP segment. Writing each read directly would erase most sectors several times, which is slow and wears out the flash.
+Flash can only change bits from `1` to `0`, so it must be erased before it is written, and it is erased in 4 KiB sectors. [`write`][auto-flash-region] does not erase, so the task calls [`erase`][auto-flash-region] for each sector before writing it. Network reads return arbitrary amounts of data, though, often less than a TCP segment, so they do not line up with sectors.
 
-The task therefore fills the sector buffer, which already holds the 80 bytes read for the version check, and writes it once it is full. Each write starts at a sector boundary and covers a whole sector, so each sector is erased exactly once. The body reader stops at `Content-Length`, and a read that returns `0` bytes writes the remaining bytes and ends the loop.
+The task therefore fills the sector buffer, which already holds the 80 bytes read for the version check, and writes it once it is full. Each write starts at a sector boundary and covers a whole sector, so each sector is erased exactly once. The body reader stops at `Content-Length`, and a read that returns `0` bytes writes the remaining bytes and ends the loop. Writes must be a multiple of 4 bytes, or of 16 bytes with flash encryption, so the task pads these last bytes with `0xFF`, the value of erased flash.
 
 A read also returns `0` bytes when the server closes the connection early, so the end of the loop does not prove that the image is complete. The task compares the number of written bytes with `Content-Length` and refuses a partial image:
 
@@ -435,16 +434,16 @@ With OTA updates in place, a device in the field can receive new firmware withou
 [idf-app-image]: https://docs.espressif.com/projects/esp-idf/en/latest/esp32c3/api-reference/system/app_image_format.html
 [idf-secure-boot]: https://docs.espressif.com/projects/esp-idf/en/latest/esp32c3/security/secure-boot-v2.html
 [idf-app-rollback]: https://docs.espressif.com/projects/esp-idf/en/latest/esp32c3/api-reference/system/ota.html#app-rollback
-[esp-storage]: https://docs.espressif.com/projects/rust/esp-storage/0.10.0/esp32c3/esp_storage/
-[flash-storage]: https://docs.espressif.com/projects/rust/esp-storage/0.10.0/esp32c3/esp_storage/struct.FlashStorage.html
-[esp-bootloader-esp-idf]: https://docs.espressif.com/projects/rust/esp-bootloader-esp-idf/0.6.0/esp32c3/esp_bootloader_esp_idf/
-[read-partition-table]: https://docs.espressif.com/projects/rust/esp-bootloader-esp-idf/0.6.0/esp32c3/esp_bootloader_esp_idf/partitions/fn.read_partition_table.html
-[partition-table]: https://docs.espressif.com/projects/rust/esp-bootloader-esp-idf/0.6.0/esp32c3/esp_bootloader_esp_idf/partitions/struct.PartitionTable.html
-[flash-region]: https://docs.espressif.com/projects/rust/esp-bootloader-esp-idf/0.6.0/esp32c3/esp_bootloader_esp_idf/partitions/struct.FlashRegion.html
-[ota-updater]: https://docs.espressif.com/projects/rust/esp-bootloader-esp-idf/0.6.0/esp32c3/esp_bootloader_esp_idf/ota_updater/struct.OtaUpdater.html
-[ota-image-state]: https://docs.espressif.com/projects/rust/esp-bootloader-esp-idf/0.6.0/esp32c3/esp_bootloader_esp_idf/ota/enum.OtaImageState.html
-[software-reset]: https://docs.espressif.com/projects/rust/esp-hal/1.2.0/esp32c3/esp_hal/system/fn.software_reset.html
-[embassy-signal]: https://docs.rs/embassy-sync/0.8.0/embassy_sync/signal/struct.Signal.html
-[edge-http-client]: https://docs.rs/edge-http/0.8.0/edge_http/io/client/enum.Connection.html
-[edge-nal-embassy]: https://docs.rs/edge-nal-embassy/0.9.0/edge_nal_embassy/
+[idf-flash-encryption]: https://docs.espressif.com/projects/esp-idf/en/latest/esp32c3/security/flash-encryption.html
+[flash]: https://docs.espressif.com/projects/rust/esp-hal/1.3.0/esp32c3/esp_hal/flash/struct.Flash.html
+[esp-bootloader-esp-idf]: https://docs.espressif.com/projects/rust/esp-bootloader-esp-idf/0.7.0/esp32c3/esp_bootloader_esp_idf/
+[read-partition-table]: https://docs.espressif.com/projects/rust/esp-bootloader-esp-idf/0.7.0/esp32c3/esp_bootloader_esp_idf/partitions/fn.read_partition_table.html
+[partition-table]: https://docs.espressif.com/projects/rust/esp-bootloader-esp-idf/0.7.0/esp32c3/esp_bootloader_esp_idf/partitions/struct.PartitionTable.html
+[auto-flash-region]: https://docs.espressif.com/projects/rust/esp-bootloader-esp-idf/0.7.0/esp32c3/esp_bootloader_esp_idf/partitions/enum.AutoFlashRegion.html
+[ota-updater]: https://docs.espressif.com/projects/rust/esp-bootloader-esp-idf/0.7.0/esp32c3/esp_bootloader_esp_idf/ota_updater/struct.OtaUpdater.html
+[ota-image-state]: https://docs.espressif.com/projects/rust/esp-bootloader-esp-idf/0.7.0/esp32c3/esp_bootloader_esp_idf/ota/enum.OtaImageState.html
+[software-reset]: https://docs.espressif.com/projects/rust/esp-hal/1.3.0/esp32c3/esp_hal/system/fn.software_reset.html
+[embassy-signal]: https://docs.rs/embassy-sync/0.9.0/embassy_sync/signal/struct.Signal.html
+[edge-http-client]: https://docs.rs/edge-http/0.9.0/edge_http/io/client/enum.Connection.html
+[edge-nal-embassy]: https://docs.rs/edge-nal-embassy/0.9.1/edge_nal_embassy/
 [with-timeout]: https://docs.rs/edge-nal/0.7.0/edge_nal/struct.WithTimeout.html

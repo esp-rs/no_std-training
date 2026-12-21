@@ -318,19 +318,19 @@ This example shows the core of Wi-Fi provisioning, but it leaves out several thi
 At this point the device no longer needs credentials at compile time: the same firmware can join any network. In the next chapter we will look at updating that firmware in the field with [Over-the-Air Updates](./ota-updates.md).
 
 [idf-provisioning]: https://docs.espressif.com/projects/esp-idf/en/latest/esp32c3/api-reference/provisioning/provisioning.html
-[wifi-interface]: https://docs.espressif.com/projects/rust/esp-radio/1.0.0-beta.1/esp32c3/esp_radio/wifi/struct.Interface.html
-[wifi-controller]: https://docs.espressif.com/projects/rust/esp-radio/1.0.0-beta.1/esp32c3/esp_radio/wifi/struct.WifiController.html
-[wifi-config]: https://docs.espressif.com/projects/rust/esp-radio/1.0.0-beta.1/esp32c3/esp_radio/wifi/enum.Config.html
-[set-config]: https://docs.espressif.com/projects/rust/esp-radio/1.0.0-beta.1/esp32c3/esp_radio/wifi/struct.WifiController.html#method.set_config
-[ap-config]: https://docs.espressif.com/projects/rust/esp-radio/1.0.0-beta.1/esp32c3/esp_radio/wifi/ap/struct.AccessPointConfig.html
-[sta-config]: https://docs.espressif.com/projects/rust/esp-radio/1.0.0-beta.1/esp32c3/esp_radio/wifi/sta/struct.StationConfig.html
+[wifi-interface]: https://docs.espressif.com/projects/rust/esp-radio/1.0.0-rc.0/esp32c3/esp_radio/wifi/struct.Interface.html
+[wifi-controller]: https://docs.espressif.com/projects/rust/esp-radio/1.0.0-rc.0/esp32c3/esp_radio/wifi/struct.WifiController.html
+[wifi-config]: https://docs.espressif.com/projects/rust/esp-radio/1.0.0-rc.0/esp32c3/esp_radio/wifi/enum.Config.html
+[set-config]: https://docs.espressif.com/projects/rust/esp-radio/1.0.0-rc.0/esp32c3/esp_radio/wifi/struct.WifiController.html#method.set_config
+[ap-config]: https://docs.espressif.com/projects/rust/esp-radio/1.0.0-rc.0/esp32c3/esp_radio/wifi/ap/struct.AccessPointConfig.html
+[sta-config]: https://docs.espressif.com/projects/rust/esp-radio/1.0.0-rc.0/esp32c3/esp_radio/wifi/sta/struct.StationConfig.html
 [embassy-task]: https://docs.rs/embassy-executor/0.10.0/embassy_executor/attr.task.html
-[embassy-signal]: https://docs.rs/embassy-sync/0.8.0/embassy_sync/signal/struct.Signal.html
+[embassy-signal]: https://docs.rs/embassy-sync/0.9.0/embassy_sync/signal/struct.Signal.html
 [edge-net]: https://github.com/sysgrok/edge-net
-[edge-nal-embassy]: https://docs.rs/edge-nal-embassy/0.9.0/edge_nal_embassy/
-[edge-dhcp]: https://docs.rs/edge-dhcp/0.8.0/edge_dhcp/
-[edge-captive]: https://docs.rs/edge-captive/0.8.0/edge_captive/
-[edge-http]: https://docs.rs/edge-http/0.8.0/edge_http/
-[heapless-string]: https://docs.rs/heapless/0.9.3/heapless/string/type.String.html
+[edge-nal-embassy]: https://docs.rs/edge-nal-embassy/0.9.1/edge_nal_embassy/
+[edge-dhcp]: https://docs.rs/edge-dhcp/0.8.1/edge_dhcp/
+[edge-captive]: https://docs.rs/edge-captive/0.8.1/edge_captive/
+[edge-http]: https://docs.rs/edge-http/0.9.0/edge_http/
+[heapless-string]: https://docs.rs/heapless/0.9.4/heapless/string/type.String.html
 [serde-json-core]: https://docs.rs/serde-json-core/0.7.0/serde_json_core/
 [include-str]: https://doc.rust-lang.org/core/macro.include_str.html

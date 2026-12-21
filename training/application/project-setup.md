@@ -82,9 +82,9 @@ The generated `Cargo.toml` comes pre-populated with a number of dependencies, wh
 
 Additional dependencies will be included in later chapters as well.
 
-[esp-hal]: https://docs.espressif.com/projects/rust/esp-hal/1.2.0/esp32c3/esp_hal/index.html
-[esp-rtos]: https://docs.espressif.com/projects/rust/esp-rtos/0.4.0/esp32c3/esp_rtos/index.html
-[esp-bootloader-esp-idf]: https://docs.espressif.com/projects/rust/esp-bootloader-esp-idf/0.6.0/esp32c3/esp_bootloader_esp_idf/index.html
+[esp-hal]: https://docs.espressif.com/projects/rust/esp-hal/1.3.0/esp32c3/esp_hal/index.html
+[esp-rtos]: https://docs.espressif.com/projects/rust/esp-rtos/0.5.0/esp32c3/esp_rtos/index.html
+[esp-bootloader-esp-idf]: https://docs.espressif.com/projects/rust/esp-bootloader-esp-idf/0.7.0/esp32c3/esp_bootloader_esp_idf/index.html
 [embassy-executor]: https://docs.rs/embassy-executor/latest/embassy_executor/
 [embassy-time]: https://docs.rs/embassy-time/latest/embassy_time/
 [critical-section]: https://docs.rs/critical-section/latest/critical_section/
@@ -101,6 +101,10 @@ The `src/bin/main.rs` contains some boilerplate for a minimal application:
     clippy::mem_forget,
     reason = "mem::forget is generally not safe to do with esp_hal types, especially those \
     holding buffers for the duration of a data transfer."
+)]
+#![allow(
+    renamed_and_removed_lints,
+    reason = "nightly clippy renamed `large_stack_frames` to `large_unopt_stack_frames`; the old name works on both"
 )]
 #![deny(clippy::large_stack_frames)]
 
@@ -131,7 +135,7 @@ async fn main(spawner: Spawner) -> ! {
     let peripherals = esp_hal::init(config);
 
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
 
     // TODO: Spawn some tasks
     let _ = spawner;
@@ -140,7 +144,7 @@ async fn main(spawner: Spawner) -> ! {
         Timer::after(Duration::from_secs(1)).await;
     }
 
-    // for inspiration have a look at the examples at https://github.com/esp-rs/esp-hal/tree/esp-hal-v1.2.2/examples
+    // for inspiration have a look at the examples at https://github.com/esp-rs/esp-hal/tree/esp-hal-v1.3.0/examples
 }
 ```
 
@@ -173,4 +177,4 @@ async fn main(spawner: Spawner) -> ! {
 
 This macro creates a new instance of an Embassy `Executor` and spawns the `main` function as an asynchronous task. The executor keeps running after `main` returns, so `main` can also return once it has spawned the other tasks of the application.
 
-[main]: https://docs.espressif.com/projects/rust/esp-rtos/0.4.0/esp32c3/esp_rtos/attr.main.html
+[main]: https://docs.espressif.com/projects/rust/esp-rtos/0.5.0/esp32c3/esp_rtos/attr.main.html

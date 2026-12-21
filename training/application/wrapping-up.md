@@ -25,7 +25,7 @@ Along the way we covered:
 - How to bring up Wi-Fi with `esp-radio` and an IP network with `embassy-net`. See [Wi-Fi Connectivity](./wifi-connectivity.md).
 - How to publish data with `rust-mqtt`. See [Publishing Data to an MQTT Broker](./publishing-data.md).
 - How to run an access point, DHCP, DNS, and HTTP servers on the device with the `edge-*` crates, and how to pass data between tasks with `embassy-sync`. See [Wi-Fi Provisioning](./wifi-provisioning.md).
-- How partition tables, `otadata`, and the ESP-IDF bootloader enable safe firmware updates with `esp-storage` and `esp-bootloader-esp-idf`. See [Over-the-Air Updates](./ota-updates.md).
+- How partition tables, `otadata`, and the ESP-IDF bootloader enable safe firmware updates with the `esp-hal` flash driver and `esp-bootloader-esp-idf`. See [Over-the-Air Updates](./ota-updates.md).
 
 ## From Demo to Product
 
