@@ -2,8 +2,8 @@ use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, signal::Signal}
 use esp_hal::{
     Async,
     gpio::Level,
-    peripherals::{GPIO2, RMT},
-    rmt::{Channel, PulseCode, Rmt, Tx, TxChannelConfig, TxChannelCreator},
+    peripherals::{GPIO2, RMT, RMT_CH0},
+    rmt::{PulseCode, Rmt, RmtConfig, TxChannel, TxConfig},
     time::Rate,
 };
 use log::warn;
@@ -25,13 +25,15 @@ const BIT_0: PulseCode = PulseCode::new(Level::High, 28, Level::Low, 64); // 350
 const BIT_1: PulseCode = PulseCode::new(Level::High, 56, Level::Low, 48); // 700 ns / 600 ns
 
 #[embassy_executor::task]
-pub async fn status_led_task(rmt: RMT<'static>, pin: GPIO2<'static>) {
-    let rmt = Rmt::new(rmt, Rate::from_mhz(80))
+pub async fn status_led_task(rmt: RMT<'static>, channel: RMT_CH0<'static>, pin: GPIO2<'static>) {
+    let rmt = Rmt::new(rmt, RmtConfig::default())
         .expect("Failed to initialize RMT")
         .into_async();
     let mut channel = rmt
-        .channel0
-        .configure_tx(&TxChannelConfig::default().with_clk_divider(1))
+        .async_tx_channel(
+            channel,
+            TxConfig::default().with_tick_rate(Rate::from_mhz(80)),
+        )
         .expect("Failed to configure RMT TX channel")
         .with_pin(pin);
 
@@ -48,21 +50,21 @@ pub async fn status_led_task(rmt: RMT<'static>, pin: GPIO2<'static>) {
     }
 }
 
-async fn write_led(channel: &mut Channel<'_, Async, Tx>, (red, green, blue): (u8, u8, u8)) {
+async fn write_led(channel: &mut TxChannel<'_, Async>, (red, green, blue): (u8, u8, u8)) {
     let scale = |value: u8| (value as u16 * BRIGHTNESS as u16 / 255) as u8;
     // WS2812 LEDs expect 24 bits in GRB order, most significant bit first
     let grb = u32::from_be_bytes([0, scale(green), scale(red), scale(blue)]);
 
-    let mut data = [PulseCode::end_marker(); 25];
-    for (i, pulse) in data[..24].iter_mut().enumerate() {
-        *pulse = if grb & (1 << (23 - i)) == 0 {
+    // The driver appends the end marker
+    let data: [PulseCode; 24] = core::array::from_fn(|i| {
+        if grb & (1 << (23 - i)) == 0 {
             BIT_0
         } else {
             BIT_1
-        };
-    }
+        }
+    });
 
-    if let Err(e) = channel.transmit(&data).await {
+    if let Err(e) = channel.transmit_async(&data).await {
         warn!("Failed to update status LED: {e:?}");
     }
 }

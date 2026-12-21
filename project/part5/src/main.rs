@@ -40,12 +40,12 @@ use esp_backtrace as _;
 use esp_bootloader_esp_idf::partitions;
 use esp_hal::{
     clock::CpuClock,
+    flash::{self, Flash},
     i2c::master::{Config, I2c},
     ram,
     timer::timg::TimerGroup,
 };
 use esp_radio::wifi::WifiController;
-use esp_storage::FlashStorage;
 use log::info;
 use shtcx2::asynchronous::shtc3;
 
@@ -61,23 +61,24 @@ const GATEWAY_IP: Option<&str> = option_env!("GATEWAY_IP");
 
 #[esp_rtos::main]
 async fn main(spawner: Spawner) {
-    esp_println::logger::init_logger_from_env();
     let config = esp_hal::Config::default().with_cpu_clock(CpuClock::max());
     let peripherals = esp_hal::init(config);
+    esp_log::init_usb!(peripherals);
 
     // ANCHOR: flash_storage
-    let mut flash = FlashStorage::new(peripherals.FLASH);
+    let mut flash = Flash::new(peripherals.FLASH, flash::Config::default())
+        .expect("Failed to create flash driver");
     let mut buffer = [0u8; partitions::PARTITION_TABLE_MAX_LEN];
     let pt = partitions::read_partition_table(&mut flash, &mut buffer)
         .expect("Failed to read partition table");
     info!("Currently booted partition {:?}", pt.booted_partition());
     // ANCHOR_END: flash_storage
 
-    esp_alloc::heap_allocator!(#[ram(reclaimed)] size: 64 * 1024);
+    esp_alloc::heap_allocator!(#[ram(reclaimed)] size: esp_bootloader_esp_idf::RECLAIMED_MEMORY_SIZE);
     esp_alloc::heap_allocator!(size: 36 * 1024);
 
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
 
     let i2c = I2c::new(peripherals.I2C0, Config::default())
         .expect("Failed to create I2C bus")
@@ -115,7 +116,8 @@ async fn main(spawner: Spawner) {
     // ANCHOR: spawn_ota
     spawner.spawn(http_client_task(sta_stack, flash).expect("failed to spawn OTA task"));
     spawner.spawn(
-        status_led_task(peripherals.RMT, peripherals.GPIO2).expect("failed to spawn LED task"),
+        status_led_task(peripherals.RMT, peripherals.RMT_CH0, peripherals.GPIO2)
+            .expect("failed to spawn LED task"),
     );
     // ANCHOR_END: spawn_ota
 

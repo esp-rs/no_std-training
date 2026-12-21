@@ -29,18 +29,18 @@ esp_bootloader_esp_idf::esp_app_desc!();
 
 #[esp_rtos::main]
 async fn main(_spawner: Spawner) -> ! {
-    // ANCHOR: logger_init
-    esp_println::logger::init_logger_from_env();
-    // ANCHOR_END: logger_init
-
     // ANCHOR: esp_hal_init
     let config = esp_hal::Config::default().with_cpu_clock(CpuClock::max());
     let peripherals = esp_hal::init(config);
     // ANCHOR_END: esp_hal_init
 
+    // ANCHOR: logger_init
+    esp_log::init_usb!(peripherals);
+    // ANCHOR_END: logger_init
+
     // ANCHOR: esp_rtos_start
     let timg0 = TimerGroup::new(peripherals.TIMG0);
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
     // ANCHOR_END: esp_rtos_start
 
     // ANCHOR: i2c_driver

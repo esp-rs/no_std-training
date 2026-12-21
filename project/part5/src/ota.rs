@@ -7,7 +7,7 @@ use embassy_net::Stack;
 use embassy_time::{Duration, Timer};
 use embedded_io_async::Read;
 use esp_bootloader_esp_idf::{ota::OtaImageState, ota_updater::OtaUpdater, partitions};
-use esp_storage::FlashStorage;
+use esp_hal::{Blocking, flash::Flash};
 use log::{debug, error, info};
 
 use crate::status_led::{LED_STATUS, LedStatus};
@@ -27,7 +27,7 @@ const VERSION_LEN: usize = 32;
 const IMAGE_PREFIX_LEN: usize = VERSION_OFFSET + VERSION_LEN;
 // ANCHOR_END: image_layout
 
-const FLASH_SECTOR_SIZE: usize = FlashStorage::SECTOR_SIZE as usize;
+const FLASH_SECTOR_SIZE: usize = Flash::SECTOR_SIZE as usize;
 
 // ANCHOR: ota_interval
 fn ota_check_interval() -> Duration {
@@ -66,7 +66,7 @@ fn image_version(prefix: &[u8; IMAGE_PREFIX_LEN]) -> Option<&str> {
 async fn update_firmware(
     stack: Stack<'static>,
     host_ip: Ipv4Addr,
-    flash: &mut FlashStorage<'static>,
+    flash: &mut Flash<'static, Blocking>,
 ) -> Result<bool, ()> {
     // ANCHOR: http_request
     let buffers = TcpBuffers::<1, 1024, 4096>::new();
@@ -93,8 +93,8 @@ async fn update_firmware(
         error!("HTTP Client: Server responded with status {}", headers.code);
         return Err(());
     }
-    let Some(content_len) = headers.headers.content_len() else {
-        error!("HTTP Client: Response has no Content-Length");
+    let Ok(Some(content_len)) = headers.headers.content_len() else {
+        error!("HTTP Client: Response has no valid Content-Length");
         return Err(());
     };
     // ANCHOR_END: check_response
@@ -145,9 +145,14 @@ async fn update_firmware(
         filled += n;
 
         // Write each sector once it is full, and the remaining bytes at the end of the body
-        if filled == sector.len() || n == 0 {
+        if filled == sector.len() || (n == 0 && filled > 0) {
+            // Flash writes can only clear bits, so erase the sector first. Encrypted writes must
+            // be a multiple of 16 bytes, so pad the last chunk with erased bytes.
+            sector[filled..].fill(0xFF);
+            let offset = written as u32;
             partition
-                .write(written as u32, &sector[..filled])
+                .erase(offset, offset + FLASH_SECTOR_SIZE as u32)
+                .and_then(|()| partition.write(offset, &sector[..filled.next_multiple_of(16)]))
                 .map_err(|e| error!("HTTP Client: Failed to write at offset {written}: {e:?}"))?;
             written += filled;
             filled = 0;
@@ -181,7 +186,7 @@ async fn update_firmware(
 }
 
 #[embassy_executor::task]
-pub async fn http_client_task(stack: Stack<'static>, mut flash: FlashStorage<'static>) {
+pub async fn http_client_task(stack: Stack<'static>, mut flash: Flash<'static, Blocking>) {
     // ANCHOR: ota_host
     let Some(host_ip) = HOST_IP.and_then(|host| host.parse::<Ipv4Addr>().ok()) else {
         error!("HTTP Client: HOST_IP is not set to an IPv4 address, OTA updates are disabled");
