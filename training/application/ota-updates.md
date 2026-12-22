@@ -146,7 +146,7 @@ The image does not contain the bootloader or the partition table. Those are alre
 Passing `--partition-table` also makes `espflash` check the image against the size of our application partitions instead of its default `factory` partition:
 
 ```text
-App/part. size:    718,080/1,048,576 bytes, 68.48%
+App/part. size:    744,704/1,048,576 bytes, 71.02%
 ```
 
 The exact size depends on your build. If the image ever grows past 1 MiB, it no longer fits in an OTA slot, and you need to change the partition table on every device, which an OTA update cannot do.

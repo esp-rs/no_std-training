@@ -128,7 +128,7 @@ esp_bootloader_esp_idf::esp_app_desc!();
 )]
 #[esp_rtos::main]
 async fn main(spawner: Spawner) -> ! {
-    // generator version: 2.0.0
+    // generator version: 2.1.0
     // generator parameters: -o esp32c3 -o unstable-hal -o embassy
 
     let config = esp_hal::Config::default().with_cpu_clock(CpuClock::max());
